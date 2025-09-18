@@ -17,7 +17,7 @@
  * 2 - Consider how this could be applied to the Poisson solver.
  */
 
-#define NUM_THREADS     4
+#define NUM_THREADS     10
 
 
 typedef struct

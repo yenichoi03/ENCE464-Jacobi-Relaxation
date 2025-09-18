@@ -6,4 +6,3 @@ all: threading.pdf
 
 clean:
 	rm *.pdf *.aux *.log *.out
-
