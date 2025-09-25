@@ -59,7 +59,20 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
         exit (EXIT_FAILURE);
     }
 
-    // TODO: solve Poisson's equation for the given inputs
+    // TODO: solve Poisson's equation for the given 
+    
+    double V[n][n][n]; 
+    for (int i = 0; i < n ; i++) {          // Depth 
+        for (int j = 0; j < 2; j++) {       // Row
+            for (int k = 0; k < 3; k++) {   // Column
+                
+            }
+        }
+    }
+
+    // Create 7 threads for the variables in the equation 
+    // (i = N-1) = 1V
+    // (i = 0) = -2V
 
     // Free one of the buffers and return the correct answer in the other.
     // The caller is now responsible for free'ing the returned pointer.
