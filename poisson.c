@@ -63,16 +63,17 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
     
     double V[n][n][n]; 
     for (int i = 0; i < n ; i++) {          // Depth 
-        for (int j = 0; j < 2; j++) {       // Row
-            for (int k = 0; k < 3; k++) {   // Column
-                
+        for (int j = 0; j < n; j++) {       // Row
+            for (int k = 0; k < n; k++) {   // Column
+
             }
         }
     }
 
-    // Create 7 threads for the variables in the equation 
+    // Include the boundary conditions for all 6 sides of the cube 
     // (i = N-1) = 1V
     // (i = 0) = -2V
+    // The other 4 sides of the cube are insulated
 
     // Free one of the buffers and return the correct answer in the other.
     // The caller is now responsible for free'ing the returned pointer.
