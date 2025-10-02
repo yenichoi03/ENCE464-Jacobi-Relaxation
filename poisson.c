@@ -105,6 +105,9 @@ void* jacobi_worker(void *arg) {
 
 double* run_poisson(int n, double *source, int iterations, int threads, float delta, bool debug)
 {
+    pthread_t num_threads[threads];
+    jacobi_worker_t *thread_data;
+
     if (debug)
     {
         printf ("Starting solver with:\n"
@@ -137,11 +140,10 @@ double* run_poisson(int n, double *source, int iterations, int threads, float de
         }
     }
     
-    range = (n * n * n);
     for (int t = 0; t < threads; t++) {
         thread_data[t].id = t;
-        thread_data[t].start = (range * t) / threads;
-        thread_data[t].end = (range * (t + 1)) / threads;
+        thread_data[t].start = (n * n * n * t) / threads;
+        thread_data[t].end = (n * n * n * (t + 1)) / threads;
         thread_data[t].n = n;
         thread_data[t].iterations = iterations;
         thread_data[t].delta = delta;
@@ -149,14 +151,11 @@ double* run_poisson(int n, double *source, int iterations, int threads, float de
         thread_data[t].source = source;
         thread_data[t].curr = curr;
         thread_data[t].next = next;
-        thread_data[t].barrier = &barrier;
-        pthread_create(&thread_data[t].id, NULL, &jacobi_worker, &thread_data[t]);
+
+        pthread_create(&num_threads[t], NULL, &jacobi_worker, &thread_data[t]);
+        pthread_join(num_threads[t], NULL);
     }
 
-    // Wait for all threads to finish
-    for (int t = 0; t < threads; t++) {
-        pthread_join(&thread_data[t].id, NULL);
-    }
 
     free (next);
     // Free one of the buffers and return the correct answer in the other. 
