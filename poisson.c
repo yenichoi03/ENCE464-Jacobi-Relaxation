@@ -2,6 +2,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+/**
+* @brief a nicer indexing function helper 
+*/
 int in(int i, int j, int k, int n);
 
 /**
@@ -83,12 +86,13 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
             for (j = 0; j < n; j++) {
                 for (i = 1; i < n-1; i++) {  
                     
-                    
+                    // check for the neumann boundary conditions
                     int j_m = j == 0 ? 1 : j - 1;
                     int j_p = j == n-1 ? n - 2: j + 1; 
                     int k_m = k == 0 ? 1 : k - 1;
                     int k_p = k == n-1 ? n -2: k + 1;
                     
+                    // calculate the poisson equation for each 
                     next[in(i,j,k,n)] =
                     (curr[in(i+1,j,k,n)] + 
                      curr[in(i-1,j,k,n)] + 
@@ -116,9 +120,7 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
 
     return curr;
 }
-/**
-* @brief a nicer indexing function helper 
-*/
+
 int in(int i, int j, int k, int n) {
     return ((k * n + j) * n + i);
 }
