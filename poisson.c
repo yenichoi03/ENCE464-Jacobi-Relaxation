@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <time.h>
 
 /**
 * @brief a nicer indexing function helper 
@@ -43,14 +44,20 @@ int in(int i, int j, int k, int n);
  */
 double* run_poisson (int n, double *source, int iterations, int threads, float delta, bool debug)
 {
+    // Record the start clock tick
+    clock_t start = clock();
+
     if (debug)
-    {
+    {   
+        // Debugging info
         printf ("Starting solver with:\n"
                "n = %i\n"
                "iterations = %i\n"
                "threads = %i\n"
                "delta = %f\n",
                n, iterations, threads, delta);
+        printf ("\n");
+        
     }
 
     // Allocate some buffers to calculate the solution in
@@ -112,10 +119,16 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
     // Free one of the buffers and return the correct answer in the other.
     // The caller is now responsible for free'ing the returned pointer.
     free (next);
+    clock_t end = clock();
+    double time_taken = (double)(end - start) / (CLOCKS_PER_SEC);
 
     if (debug)
-    {
+    {   
+        
+        
         printf ("Finished solving.\n");
+        printf ("Time taken by program is : %f seconds\n \n", time_taken);
+
     }
 
     return curr;
