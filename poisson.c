@@ -1,12 +1,13 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <pthread.h>
 #include <time.h>
 
 /**
 * @brief a nicer indexing function helper 
 */
-int in(int i, int j, int k, int n);
+
 
 /**
  * poisson.c
@@ -58,64 +59,59 @@ int in(int i, int j, int k, int n);
 
 
 
-// This updates part of the cube with the Jacobi relaxation rule
-// and synchronises with other threads during each iteration.
-// This is new code
-
-void* jacobi_worker(void *arg) {
-    jacobi_worker_t *thread_data = (jacobi_worker_t*) arg;
-    int start = thread_data->start;     
-    int end = thread_data->end;
-    int n = thread_data->n;
-    float delta = thread_data->delta;
-    double *source = thread_data->source;
-  
-    for (int it = 0; it < thread_data->iterations; it++) {
-        for (int k = 0; k < n; k++) {
-            for (int j = 0; j < n; j++) {
-                for (int i = 1; i < n-1; i++) {  
-                    if (i == 0 || i == n-1) continue;   // skip Dirichlet BCs
-                    
-                    // check for the neumann boundary conditions
-                    int j_m = j == 0    ? 1     : j - 1;
-                    int j_p = j == n-1  ? n - 2 : j + 1; 
-                    int k_m = k == 0    ? 1     : k - 1;
-                    int k_p = k == n-1  ? n -2  : k + 1;
-                    
-                    // calculate the poisson equation for each 
-                    next[in(i,j,k,n)] =
-                    (curr[in(i+1,j,k,n)] + 
-                     curr[in(i-1,j,k,n)] + 
-                     curr[in(i,j_p,k,n)] + 
-                     curr[in(i,j_m,k,n)] +
-                     curr[in(i,j,k_m,n)] + 
-                     curr[in(i,j,k_p,n)] -
-                     delta * delta * source[in(i,j,k,n)]) / 6.0;
-                }
-            }      
-        } 
-    }
-
-    // Swap over current and next arrays
-    if (thread_data->id == 0) {
-        double *temp = thread_data->curr;
-        thread_data->curr = thread_data->next;
-        thread_data->next = temp;
-    }
-
-    return NULL
+int idx(int i, int j, int k, int n) {
+    return ((k * n + j) * n + i);
 }
 
+// This updates part of the cube with the Jacobi relaxation rule with its own thread. 
+// Workers read 'curr' and write 'next'. After workers finish, the main thread swaps buffers
+void* jacobi_worker(void *arg) {
 
-// End of new code
+    jacobi_worker_t *thread_data = (jacobi_worker_t*) arg;
+
+    int n = thread_data->n;
+    int start = thread_data->start;     
+    int end = thread_data->end;
+    
+    float delta = thread_data->delta;
+    double *source = thread_data->source;
+    double *curr = thread_data->curr;
+    double *next = thread_data->next;
+  
+    // Each worker handles its range of i values in the x direction
+    for (int i = start; i < end; i++) {
+        if (i == 0 || i == n-1) continue;
+        // Handle the Neumann and Dirichlet BCs
+        for (int j = 0; j < n; j++) {
+            int j_top = (j == 0)       ? 1     : j - 1;
+            int j_bottom = (j == n-1)  ? n - 2 : j + 1;
+
+            for (int k = 0; k < n; k++) {
+                int k_front = (k == 0)   ? 1     : k - 1;
+                int k_back = (k == n-1)  ? n - 2 : k + 1;
+
+                next[idx(i,j,k,n)] =
+                    ( curr[idx(i+1,j,k,n)]
+                    + curr[idx(i-1,j,k,n)]
+                    + curr[idx(i,j_bottom,k,n)]
+                    + curr[idx(i,j_top,k,n)]
+                    + curr[idx(i,j,k_back,n)]
+                    + curr[idx(i,j,k_front,n)]
+                    - (delta * delta) * source[idx(i,j,k,n)] ) / 6.0;
+            }
+        }
+    }
+
+    return NULL;
+}
+
+// Main thread creates 1 jacobi_worker_t struct per worker.
+// run_poisson
 
  double* run_poisson (int n, double *source, int iterations, int threads, float delta, bool debug)
 {
     
     clock_t start = clock();    // Record the start clock tick
-
-    pthread_t num_threads[threads];
-    jacobi_worker_t *thread_data;
 
     if (debug)
     {   
@@ -141,42 +137,68 @@ void* jacobi_worker(void *arg) {
         exit (EXIT_FAILURE);
     }
 
-    // Set Dirichlet boundary conditions on left and right sides
+    // Handle the Dirichlet BCs on left and right sides
     for (int j = 0; j < n; j++) {
         for (int k = 0; k < n; k++) {
-            curr[(k * n + j) * n + 0     ]   = -2.0;    // x = 0 face
-            curr[(k * n + j) * n + (n-1) ]   = 1.0;     // x = n face
-            next[(k * n + j) * n + 0     ]   = -2.0;    // x = 0 face
-            next [(k * n + j) * n + (n-1)]   = 1.0;     // x = n face
+            curr[idx(0, j, k, n)]   = -2.0;
+            curr[idx(n-1, j, k, n)] =  1.0;
+            next[idx(0, j, k, n)]   = -2.0;
+            next[idx(n-1, j, k, n)] =  1.0;
         }
     }
 
-    for (int t = 0; t < threads; t++) {
-        thread_data[t].id = t;
-        thread_data[t].start = (n * n * n * t) / threads;
-        thread_data[t].end = (n * n * n * (t + 1)) / threads;
-        thread_data[t].n = n;
-        thread_data[t].iterations = iterations;
-        thread_data[t].delta = delta;
-        thread_data[t].threads = threads;
-        thread_data[t].source = source;
-        thread_data[t].curr = curr;
-        thread_data[t].next = next;
+    pthread_t *thread_id = malloc(sizeof(pthread_t) * threads);                 // This is to identify the specific running thread
+    jacobi_worker_t *thread_data = malloc(sizeof(jacobi_worker_t) * threads);   // This allocates data per thread 
 
-        pthread_create(&num_threads[t], NULL, &jacobi_worker, &thread_data[t]);
-        pthread_join(num_threads[t], NULL);
+    // interior range (1 to n-2)
+    int work_start = 1;
+    int work_end   = n - 1;
+    int work_count = work_end - work_start;
+
+    for (int iter = 0; iter < iterations; ++iter) {
+
+        // This is the main thread. it creates worker threads and assigns data to each worker.
+        for (int t = 0; t < threads; t++) {
+            int start_idx = work_start + (work_count * t) / threads;
+            int end_idx   = work_start + (work_count * (t + 1)) / threads;
+
+            thread_data[t].id = t;
+            thread_data[t].start = start_idx;
+            thread_data[t].end = end_idx;
+            thread_data[t].n = n;
+            thread_data[t].iterations = iterations;
+            thread_data[t].delta = delta;
+            thread_data[t].threads = threads;
+            thread_data[t].source = source;
+            thread_data[t].curr = curr;
+            thread_data[t].next = next;
+            // This creates a new worker thread with the new data
+            pthread_create(&thread_id[t], NULL, jacobi_worker, &thread_data[t]);
+        }
+
+        // Wait for all threads to finish
+        for (int t = 0; t < threads; t++) {
+            pthread_join(thread_id[t], NULL);
+        }
+
+        // Swap current and next for next iteration
+        double *temp = curr;
+        curr = next;
+        next = temp;
     }
 
 
     // Free one of the buffers and return the correct answer in the other.
     // The caller is now responsible for free'ing the returned pointer.
     free (next);
+    free(thread_id);
+    free(thread_data);
+
     clock_t end = clock();
     double time_taken = (double)(end - start) / (CLOCKS_PER_SEC);
 
     if (debug)
     {   
-
         printf ("Finished solving.\n");
         printf ("Time taken by program is : %f seconds\n \n", time_taken);
     }
@@ -184,6 +206,3 @@ void* jacobi_worker(void *arg) {
     return curr;
 }
 
-int in(int i, int j, int k, int n) {
-    return ((k * n + j) * n + i);
-}
