@@ -78,10 +78,10 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
     // Set up boundary conditions
     for (j = 0; j < n; j++) {
         for (k = 0; k < n; k++) {
-            curr[(k * n + j) * n + 0] = -2.0; // x = 0 face
-            curr[(k * n + j) * n + (n-1)] = 1.0; // x = n face
-            next[(k * n + j) * n + 0] = -2.0; // x = 0 face
-            next [(k * n + j) * n + (n-1)] = 1.0; // x = n face
+            curr[(k * n + j) * n + 0     ]   = -2.0;    // x = 0 face
+            curr[(k * n + j) * n + (n-1) ]   = 1.0;     // x = n face
+            next[(k * n + j) * n + 0     ]   = -2.0;    // x = 0 face
+            next [(k * n + j) * n + (n-1)]   = 1.0;     // x = n face
         }
     }
 
@@ -94,10 +94,10 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
                 for (i = 1; i < n-1; i++) {  
                     
                     // check for the neumann boundary conditions
-                    int j_m = j == 0 ? 1 : j - 1;
-                    int j_p = j == n-1 ? n - 2: j + 1; 
-                    int k_m = k == 0 ? 1 : k - 1;
-                    int k_p = k == n-1 ? n -2: k + 1;
+                    int j_m = j == 0    ? 1     : j - 1;
+                    int j_p = j == n-1  ? n - 2 : j + 1; 
+                    int k_m = k == 0    ? 1     : k - 1;
+                    int k_p = k == n-1  ? n -2  : k + 1;
                     
                     // calculate the poisson equation for each 
                     next[in(i,j,k,n)] =
@@ -124,11 +124,9 @@ double* run_poisson (int n, double *source, int iterations, int threads, float d
 
     if (debug)
     {   
-        
-        
+
         printf ("Finished solving.\n");
         printf ("Time taken by program is : %f seconds\n \n", time_taken);
-
     }
 
     return curr;
