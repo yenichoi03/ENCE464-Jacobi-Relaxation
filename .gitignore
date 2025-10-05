@@ -9,3 +9,5 @@ threads
 cachegrind.out.*
 
 _minted-*/
+
+.vscode/
