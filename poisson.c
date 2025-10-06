@@ -111,7 +111,11 @@ void* jacobi_worker(void *arg) {
  double* run_poisson (int n, double *source, int iterations, int threads, float delta, bool debug)
 {
     
-    clock_t start = clock();    // Record the start clock tick
+    struct timespec overall_start, overall_end;
+    double overall_elapsed;
+
+    // Get start time
+    clock_gettime(CLOCK_MONOTONIC, &overall_start);
 
     if (debug)
     {   
@@ -194,13 +198,16 @@ void* jacobi_worker(void *arg) {
     free(thread_id);
     free(thread_data);
 
-    clock_t end = clock();
-    double time_taken = (double)(end - start) / (CLOCKS_PER_SEC);
+    // Get end time
+    clock_gettime(CLOCK_MONOTONIC, &overall_end);
+
+    overall_elapsed = (overall_end.tv_sec - overall_start.tv_sec) + 
+                      (double)(overall_end.tv_nsec - overall_start.tv_nsec) / 1e9;
 
     if (debug)
     {   
         printf ("Finished solving.\n");
-        printf ("Time taken by program is : %f seconds\n \n", time_taken);
+        printf ("Time taken by program is : %f seconds\n \n", overall_elapsed);
     }
 
     return curr;
