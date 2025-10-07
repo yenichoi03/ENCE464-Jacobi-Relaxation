@@ -19,7 +19,7 @@ poisson.s: poisson
 	objdump -S --disassemble $< > $@
 
 .PHONY: test
-test: poisson
+test: clean poisson
 	./test.sh
 
 .PHONY: clean

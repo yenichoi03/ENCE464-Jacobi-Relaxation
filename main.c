@@ -32,8 +32,7 @@ int main (int argc, char **argv)
     int opt;
 
     // parse the command line arguments
-    while  ( (opt = getopt (argc, argv, "h:n:i:s:t:d:")) != -1)
-    {
+    while ( (opt = getopt(argc, argv, "d::h:n:i:s:t:")) != -1 ) {
         switch(opt)
         {
         case 'h':
@@ -87,16 +86,15 @@ int main (int argc, char **argv)
     double *result = run_poisson (n, source, iterations, threads, delta, debug);
 
     // Print out the middle slice of the cube for validation
-    if (debug) {
-        for (int y = 0; y < n; ++y)
-        {
-            for (int x = 0; x < n; ++x)
-            {
-                printf ("%0.5f ", result[((n / 2) * n + y) * n + x]);
+    if ( debug ) {
+        for ( int y = 0; y < n; ++y ) {
+            for ( int x = 0; x < n; ++x ) {
+                printf("%0.5f ", result[((n / 2) * n + y) * n + x]);
             }
-            printf ("\n");
+            printf("\n");
         }
     }
+
     free (source);
     free (result);
 

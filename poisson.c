@@ -126,18 +126,16 @@ void* jacobi_worker(void *arg) {
 
     pthread_barrier_init(&barrier, NULL, threads);
 
-    // if (debug)
-    // {   
+    if ( !debug ) {
         // Debugging info
-    printf ("Starting solver with:\n"
-            "n = %i\n"
-            "iterations = %i\n"
-            "threads = %i\n"
-            "delta = %f\n",
-            n, iterations, threads, delta);
-    printf ("\n");
-        
-    // }
+        printf("Starting solver with:\n"
+               "n = %i\n"
+               "iterations = %i\n"
+               "threads = %i\n"
+               "delta = %f\n",
+               n, iterations, threads, delta);
+        printf("\n");
+    }
 
     // Allocate some buffers to calculate the solution in
     double *curr = (double*)calloc (n * n * n, sizeof (double));
@@ -204,11 +202,10 @@ void* jacobi_worker(void *arg) {
     overall_elapsed = (overall_end.tv_sec - overall_start.tv_sec) + 
                       (double)(overall_end.tv_nsec - overall_start.tv_nsec) / 1e9;
 
-    // if (debug)
-    // {   
-    printf ("Finished solving.\n");
-    printf ("Time taken by program is : %f seconds\n \n", overall_elapsed);
-    // }
+    if ( !debug ) {
+        printf("Finished solving.\n");
+        printf("Time taken by program is : %f seconds\n \n", overall_elapsed);
+    }
 
     return curr;
 }
