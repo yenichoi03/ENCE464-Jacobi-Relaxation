@@ -86,15 +86,16 @@ int main (int argc, char **argv)
     double *result = run_poisson (n, source, iterations, threads, delta, debug);
 
     // Print out the middle slice of the cube for validation
-    for (int y = 0; y < n; ++y)
-    {
-        for (int x = 0; x < n; ++x)
+    if (debug) {
+        for (int y = 0; y < n; ++y)
         {
-            printf ("%0.5f ", result[((n / 2) * n + y) * n + x]);
+            for (int x = 0; x < n; ++x)
+            {
+                printf ("%0.5f ", result[((n / 2) * n + y) * n + x]);
+            }
+            printf ("\n");
         }
-        printf ("\n");
     }
-
     free (source);
     free (result);
 
