@@ -1,0 +1,41 @@
+ n = 101
+iterations = 100
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 1.885545 seconds
+
+n = 101
+iterations = 100
+threads = 2
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.963427 seconds
+
+n = 101
+iterations = 100
+threads = 2
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.963427 seconds
+
+n = 101
+iterations = 100
+threads = 2
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.963427 seconds
+
+
+Starting solver with:
+n = 101
+iterations = 100
+threads = 24
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.353058 seconds

@@ -57,6 +57,7 @@
     double *next;
 } jacobi_worker_t;
 
+pthread_barrier_t barrier;
 
 
 int idx(int i, int j, int k, int n) {
@@ -79,27 +80,33 @@ void* jacobi_worker(void *arg) {
     double *next = thread_data->next;
   
     // Each worker handles its range of i values in the x direction
-    for (int i = start; i < end; i++) {
-        if (i == 0 || i == n-1) continue;
-        // Handle the Neumann and Dirichlet BCs
-        for (int j = 0; j < n; j++) {
-            int j_top = (j == 0)       ? 1     : j - 1;
-            int j_bottom = (j == n-1)  ? n - 2 : j + 1;
+    for (int iter = 0; iter < thread_data->iterations; iter++) {
+        for (int i = start; i < end; i++) {
+            if (i == 0 || i == n-1) continue;
+            // Handle the Neumann and Dirichlet BCs
+            for (int j = 0; j < n; j++) {
+                int j_top = (j == 0)       ? 1     : j - 1;
+                int j_bottom = (j == n-1)  ? n - 2 : j + 1;
 
-            for (int k = 0; k < n; k++) {
-                int k_front = (k == 0)   ? 1     : k - 1;
-                int k_back = (k == n-1)  ? n - 2 : k + 1;
+                for (int k = 0; k < n; k++) {
+                    int k_front = (k == 0)   ? 1     : k - 1;
+                    int k_back = (k == n-1)  ? n - 2 : k + 1;
 
-                next[idx(i,j,k,n)] =
-                    ( curr[idx(i+1,j,k,n)]
-                    + curr[idx(i-1,j,k,n)]
-                    + curr[idx(i,j_bottom,k,n)]
-                    + curr[idx(i,j_top,k,n)]
-                    + curr[idx(i,j,k_back,n)]
-                    + curr[idx(i,j,k_front,n)]
-                    - (delta * delta) * source[idx(i,j,k,n)] ) / 6.0;
+                    next[idx(i,j,k,n)] =
+                        ( curr[idx(i+1,j,k,n)]
+                        + curr[idx(i-1,j,k,n)]
+                        + curr[idx(i,j_bottom,k,n)]
+                        + curr[idx(i,j_top,k,n)]
+                        + curr[idx(i,j,k_back,n)]
+                        + curr[idx(i,j,k_front,n)]
+                        - (delta * delta) * source[idx(i,j,k,n)] ) / 6.0;
+                }
             }
         }
+        double *temp = curr;
+        curr = next;
+        next = temp;
+        pthread_barrier_wait(&barrier);
     }
 
     return NULL;
@@ -117,18 +124,20 @@ void* jacobi_worker(void *arg) {
     // Get start time
     clock_gettime(CLOCK_MONOTONIC, &overall_start);
 
-    if (debug)
-    {   
+    pthread_barrier_init(&barrier, NULL, threads);
+
+    // if (debug)
+    // {   
         // Debugging info
-        printf ("Starting solver with:\n"
-               "n = %i\n"
-               "iterations = %i\n"
-               "threads = %i\n"
-               "delta = %f\n",
-               n, iterations, threads, delta);
-        printf ("\n");
+    printf ("Starting solver with:\n"
+            "n = %i\n"
+            "iterations = %i\n"
+            "threads = %i\n"
+            "delta = %f\n",
+            n, iterations, threads, delta);
+    printf ("\n");
         
-    }
+    // }
 
     // Allocate some buffers to calculate the solution in
     double *curr = (double*)calloc (n * n * n, sizeof (double));
@@ -159,36 +168,27 @@ void* jacobi_worker(void *arg) {
     int work_end   = n - 1;
     int work_count = work_end - work_start;
 
-    for (int iter = 0; iter < iterations; ++iter) {
 
-        // This is the main thread. it creates worker threads and assigns data to each worker.
-        for (int t = 0; t < threads; t++) {
-            int start_idx = work_start + (work_count * t) / threads;
-            int end_idx   = work_start + (work_count * (t + 1)) / threads;
+    // This is the main thread. it creates worker threads and assigns data to each worker.
+    for (int t = 0; t < threads; t++) {
+        int start_idx = work_start + (work_count * t) / threads;
+        int end_idx   = work_start + (work_count * (t + 1)) / threads;
 
-            thread_data[t].id = t;
-            thread_data[t].start = start_idx;
-            thread_data[t].end = end_idx;
-            thread_data[t].n = n;
-            thread_data[t].iterations = iterations;
-            thread_data[t].delta = delta;
-            thread_data[t].threads = threads;
-            thread_data[t].source = source;
-            thread_data[t].curr = curr;
-            thread_data[t].next = next;
-            // This creates a new worker thread with the new data
-            pthread_create(&thread_id[t], NULL, jacobi_worker, &thread_data[t]);
-        }
-
-        // Wait for all threads to finish
-        for (int t = 0; t < threads; t++) {
-            pthread_join(thread_id[t], NULL);
-        }
-
-        // Swap current and next for next iteration
-        double *temp = curr;
-        curr = next;
-        next = temp;
+        thread_data[t].id = t;
+        thread_data[t].start = start_idx;
+        thread_data[t].end = end_idx;
+        thread_data[t].n = n;
+        thread_data[t].iterations = iterations;
+        thread_data[t].delta = delta;
+        thread_data[t].threads = threads;
+        thread_data[t].source = source;
+        thread_data[t].curr = curr;
+        thread_data[t].next = next;
+        // This creates a new worker thread with the new data
+        pthread_create(&thread_id[t], NULL, jacobi_worker, &thread_data[t]);
+    }
+    for (int t = 0; t < threads; t++) {
+        pthread_join(thread_id[t], NULL);
     }
 
 
@@ -204,11 +204,11 @@ void* jacobi_worker(void *arg) {
     overall_elapsed = (overall_end.tv_sec - overall_start.tv_sec) + 
                       (double)(overall_end.tv_nsec - overall_start.tv_nsec) / 1e9;
 
-    if (debug)
-    {   
-        printf ("Finished solving.\n");
-        printf ("Time taken by program is : %f seconds\n \n", overall_elapsed);
-    }
+    // if (debug)
+    // {   
+    printf ("Finished solving.\n");
+    printf ("Time taken by program is : %f seconds\n \n", overall_elapsed);
+    // }
 
     return curr;
 }
