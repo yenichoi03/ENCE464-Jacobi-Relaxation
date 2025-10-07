@@ -79,8 +79,8 @@ void* jacobi_worker(void *arg) {
     double *curr = thread_data->curr;
     double *next = thread_data->next;
   
-    // Each worker handles its range of i values in the x direction
     for (int iter = 0; iter < thread_data->iterations; iter++) {
+        // Each worker handles its range of i values in the x direction
         for (int i = start; i < end; i++) {
             if (i == 0 || i == n-1) continue;
             // Handle the Neumann and Dirichlet BCs
@@ -106,15 +106,13 @@ void* jacobi_worker(void *arg) {
         double *temp = curr;
         curr = next;
         next = temp;
-        pthread_barrier_wait(&barrier);
+        pthread_barrier_wait(&barrier);     // This synchronises the threads
     }
 
     return NULL;
 }
 
 // Main thread creates 1 jacobi_worker_t struct per worker.
-// run_poisson
-
  double* run_poisson (int n, double *source, int iterations, int threads, float delta, bool debug)
 {
     
