@@ -59,73 +59,91 @@
 
 pthread_barrier_t barrier;
 
-// int idx(int i, int j, int k, int n) {
-//     return ((k * n + j) * n + i);
-// }
-
 static inline int idx(int i, int j, int k, int n) {
     return ((k * n + j) * n + i);
 }
 
 // This updates part of the cube with the Jacobi relaxation rule with its own thread. 
 // Workers read 'curr' and write 'next'. After workers finish, the main thread swaps buffers
+
 void* jacobi_worker(void *arg) {
 
     jacobi_worker_t *thread_data = (jacobi_worker_t*) arg;
 
-    int n = thread_data->n;
-    int start = thread_data->start;     
-    int end = thread_data->end;
-    
-    double delta = (double) thread_data->delta; // use double for arithmetic
-    double delta2 = delta * delta;
-    double *source = thread_data->source;
-    double *curr = thread_data->curr;
-    double *next = thread_data->next;
+    const int n = thread_data->n;
+    const int start = thread_data->start;
+    const int end = thread_data->end;
+    const int iterations = thread_data->iterations;
+    const double delta = thread_data->delta;
+    const double delta2 = delta * delta;
+
+    double *restrict curr   = thread_data->curr;
+    double *restrict next   = thread_data->next;
+    double *restrict source = thread_data->source;
 
     __m256d vec_six = _mm256_set1_pd(6.0);
     __m256d vec_delta2 = _mm256_set1_pd(delta2);
   
-    for (int iter = 0; iter < thread_data->iterations; iter++) {
-        // Each worker handles its range of i values in the x direction
-        for (int i = start; i < end; i++) {
-            if (i == 0 || i == n-1) continue;
-            // Handle the Neumann BCs
-            for (int j = 0; j < n; ++j) {
-                int j_top = (j == 0)       ? 1     : j - 1;
-                int j_bottom = (j == n-1)  ? n - 2 : j + 1;
+    for (int iter = 0; iter < iterations; iter++) {
+        for (int k = 0; k < n; k++) {
+            for (int j = 0; j < n; j++) {
+                const int j_top    = (j == 0)     ? 1     : j - 1;
+                const int j_bottom = (j == n - 1) ? n - 2 : j + 1;
+                const int k_front  = (k == 0)     ? 1     : k - 1;
+                const int k_back   = (k == n - 1) ? n - 2 : k + 1;
 
-                for (int k = 0; k < n; ++k) {
-                    int k_front = (k == 0)   ? 1     : k - 1;
-                    int k_back = (k == n-1)  ? n - 2 : k + 1;
+                int i = start;
 
-                    // Load 4 elements at a time
-                    __m256d vec_curr1 = _mm256_loadu_pd(&curr[idx(i+1, j, k, n)]);
-                    __m256d vec_curr2 = _mm256_loadu_pd(&curr[idx(i-1, j, k, n)]);
-                    __m256d vec_curr3 = _mm256_loadu_pd(&curr[idx(i, j_bottom, k, n)]);
-                    __m256d vec_curr4 = _mm256_loadu_pd(&curr[idx(i, j_top, k, n)]);
-                    __m256d vec_curr5 = _mm256_loadu_pd(&curr[idx(i, j, k_back, n)]);
-                    __m256d vec_curr6 = _mm256_loadu_pd(&curr[idx(i, j, k_front, n)]);
+                // Vectorise in chunks of 4
+                for (; i + 3 < end; i += 4) {
+                    if (i == 0 || i + 3 >= n - 1) {
+                        break; 
+                    }
+                    // Load the vectors
+                    __m256d vec_curr1 = _mm256_loadu_pd(&curr[idx(i + 1, j, k, n)]);
+                    __m256d vec_curr2 = _mm256_loadu_pd(&curr[idx(i - 1, j, k, n)]);
+                    __m256d vec_curr3 = _mm256_set1_pd(curr[idx(i, j_bottom, k, n)]);
+                    __m256d vec_curr4 = _mm256_set1_pd(curr[idx(i, j_top, k, n)]);
+                    __m256d vec_curr5 = _mm256_set1_pd(curr[idx(i, j, k_back, n)]);
+                    __m256d vec_curr6 = _mm256_set1_pd(curr[idx(i, j, k_front, n)]);
                     __m256d src      = _mm256_loadu_pd(&source[idx(i, j, k, n)]);
 
+                    // Sum the terms in the Poisson equation
                     __m256d sum = _mm256_add_pd(vec_curr1, vec_curr2);
                     sum = _mm256_add_pd(sum, vec_curr3);
                     sum = _mm256_add_pd(sum, vec_curr4);
                     sum = _mm256_add_pd(sum, vec_curr5);
                     sum = _mm256_add_pd(sum, vec_curr6);
 
-                    __m256d temp = _mm256_fmsub_pd(vec_delta2, src, sum); // Subtract delta^2 * source
-                    __m256d result = _mm256_div_pd(temp, vec_six);  // Divide by 6
-                    _mm256_storeu_pd(&next[idx(i, j, k, n)], result);   // Store result
+                    // Compute result
+                    __m256d tmp = _mm256_fnmadd_pd(vec_delta2, src, sum); // sum - delta²*src
+                    __m256d result = _mm256_div_pd(tmp, vec_six);
+
+                    _mm256_storeu_pd(&next[idx(i, j, k, n)], result);   // Store result in the 'next' buffer
+                }
+
+                // Remainder loop for leftover i elements
+                for (; i < end; i++) {
+                    if (i == 0 || i == n - 1) continue;
+
+                    next[idx(i, j, k, n)] =
+                        ( curr[idx(i+1, j, k, n)]
+                        + curr[idx(i-1, j, k, n)]
+                        + curr[idx(i, j_bottom, k, n)]
+                        + curr[idx(i, j_top, k, n)]
+                        + curr[idx(i, j, k_back, n)]
+                        + curr[idx(i, j, k_front, n)]
+                        - delta2 * source[idx(i, j, k, n)] ) / 6.0;
                 }
             }
-
         }
-        
-        double *temp = curr;
+
+        // Swap buffers
+        double *tmp = curr;
         curr = next;
-        next = temp;
-        pthread_barrier_wait(&barrier);     // This synchronises the threads
+        next = tmp;
+
+        pthread_barrier_wait(&barrier);
     }
 
     return NULL;
