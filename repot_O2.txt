@@ -2,12 +2,12 @@ Flat profile:
 
 Each sample counts as 0.01 seconds.
   %   cumulative   self              self     total           
- time   seconds   seconds    calls  ms/call  ms/call  name    
- 41.18      0.49     0.49                             jacobi_worker
- 37.82      0.94     0.45 807960004     0.00     0.00  idx
- 20.17      1.18     0.24                             _init
-  0.84      1.19     0.01        1    10.00    10.02  run_poisson
-  0.00      1.19     0.00        1     0.00     0.00  populate_source_cube
+ time   seconds   seconds    calls  us/call  us/call  name    
+ 57.72      1.42     1.42                             jacobi_worker
+ 36.99      2.33     0.91 807960004     0.00     0.00  idx
+  5.28      2.46     0.13                             _init
+  0.00      2.46     0.00        1     0.00     0.00  populate_source_cube
+  0.00      2.46     0.00        1     0.00    45.96  run_poisson
 
  %         the percentage of the total running time of the
 time       program used by this function.
@@ -45,27 +45,27 @@ notice and this notice are preserved.
 		     Call graph (explanation follows)
 
 
-granularity: each sample hit covers 4 byte(s) for 0.84% of 1.19 seconds
+granularity: each sample hit covers 4 byte(s) for 0.41% of 2.46 seconds
 
 index % time    self  children    called     name
                                                  <spontaneous>
-[1]     79.0    0.49    0.45                 jacobi_worker [1]
-                0.45    0.00 807919200/807960004     idx [2]
+[1]     94.7    1.42    0.91                 jacobi_worker [1]
+                0.91    0.00 807919200/807960004     idx [2]
 -----------------------------------------------
                 0.00    0.00   40804/807960004     run_poisson [4]
-                0.45    0.00 807919200/807960004     jacobi_worker [1]
-[2]     37.8    0.45    0.00 807960004         idx [2]
+                0.91    0.00 807919200/807960004     jacobi_worker [1]
+[2]     37.0    0.91    0.00 807960004         idx [2]
 -----------------------------------------------
                                                  <spontaneous>
-[3]     20.2    0.24    0.00                 _init [3]
+[3]      5.3    0.13    0.00                 _init [3]
 -----------------------------------------------
-                0.01    0.00       1/1           main [5]
-[4]      0.8    0.01    0.00       1         run_poisson [4]
+                0.00    0.00       1/1           main [5]
+[4]      0.0    0.00    0.00       1         run_poisson [4]
                 0.00    0.00   40804/807960004     idx [2]
 -----------------------------------------------
                                                  <spontaneous>
-[5]      0.8    0.00    0.01                 main [5]
-                0.01    0.00       1/1           run_poisson [4]
+[5]      0.0    0.00    0.00                 main [5]
+                0.00    0.00       1/1           run_poisson [4]
                 0.00    0.00       1/1           populate_source_cube [6]
 -----------------------------------------------
                 0.00    0.00       1/1           main [5]

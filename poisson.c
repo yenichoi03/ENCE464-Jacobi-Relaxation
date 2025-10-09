@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <pthread.h>
 #include <time.h>
-
+#include <immintrin.h>
 /**
 * @brief a nicer indexing function helper 
 */
@@ -59,7 +59,6 @@
 
 pthread_barrier_t barrier;
 
-
 int idx(int i, int j, int k, int n) {
     return ((k * n + j) * n + i);
 }
@@ -81,26 +80,45 @@ void* jacobi_worker(void *arg) {
   
     for (int iter = 0; iter < thread_data->iterations; iter++) {
         // Each worker handles its range of i values in the x direction
-        for (int i = start; i < end; i++) {
+        int i = 0;
+        int j = 0;
+        int k = 0;
+        __m256d sum = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+        __m256d divide = {6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0};
+
+        for (; i <= n-8; i += 8) {
             if (i == 0 || i == n-1) continue;
+
             // Handle the Neumann and Dirichlet BCs
-            for (int j = 0; j < n; j++) {
+            for (; j <= n-8; j += 8) {
                 int j_top = (j == 0)       ? 1     : j - 1;
                 int j_bottom = (j == n-1)  ? n - 2 : j + 1;
 
-                for (int k = 0; k < n; k++) {
+                for (; k <= n-8; k += 8) {
                     int k_front = (k == 0)   ? 1     : k - 1;
                     int k_back = (k == n-1)  ? n - 2 : k + 1;
 
-                    next[idx(i,j,k,n)] =
-                        ( curr[idx(i+1,j,k,n)]
-                        + curr[idx(i-1,j,k,n)]
-                        + curr[idx(i,j_bottom,k,n)]
-                        + curr[idx(i,j_top,k,n)]
-                        + curr[idx(i,j,k_back,n)]
-                        + curr[idx(i,j,k_front,n)]
-                        - (delta * delta) * source[idx(i,j,k,n)] ) / 6.0;
+                    __m256d vec_1 = _mm256_loadu_si256((__m256d*)&curr[idx(i+1,j,k,n)]);
+                    __m256d vec_2 = _mm256_loadu_si256((__m256d*)&curr[idx(i-1,j,k,n)]);
+                    __m256d vec_3 = _mm256_loadu_si256((__m256d*)&curr[idx(i,j_bottom,k,n)]);
+                    __m256d vec_4 = _mm256_loadu_si256((__m256d*)&curr[idx(i,j_top,k,n)]);
+                    __m256d vec_5 = _mm256_loadu_si256((__m256d*)&curr[idx(i,j,k_back,n)]);
+                    __m256d vec_6 = _mm256_loadu_si256((__m256d*)&curr[idx(i,j,k_front,n)]);
+                    __m256d vec_7 = _mm256_loadu_si256((__m256d*)&source[idx(i,j,k,n)]);
+
+                    __m256d vec_add = _mm256_fmadd_pd(vec_1, vec_2, vec_3, vec_4, vec_5, vec_6, -(delta*delta) * vec_7);
+                    _mm256_storeu_si256((__m256i*)&next[idx(i,j,k,n)], vec_add / divide);
+
+                    // next[idx(i,j,k,n)] =
+                    //     ( curr[idx(i+1,j,k,n)]
+                    //     + curr[idx(i-1,j,k,n)]
+                    //     + curr[idx(i,j_bottom,k,n)]
+                    //     + curr[idx(i,j_top,k,n)]
+                    //     + curr[idx(i,j,k_back,n)]
+                    //     + curr[idx(i,j,k_front,n)]
+                    //     - (delta * delta) * source[idx(i,j,k,n)] ) / 6.0;
                 }
+
             }
         }
         double *temp = curr;
