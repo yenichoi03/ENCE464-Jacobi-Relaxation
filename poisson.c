@@ -59,9 +59,11 @@
 
 pthread_barrier_t barrier;
 
-static inline int idx(int i, int j, int k, int n) {
-    return ((k * n + j) * n + i);
-}
+#define idx(i, j, k, n) (((k) * (n) + (j)) * (n) + (i)) // Make a look up table 
+
+// static inline int idx(int i, int j, int k, int n) {
+//     return ((k * n + j) * n + i);
+// }
 
 // This updates part of the cube with the Jacobi relaxation rule with its own thread. 
 // Workers read 'curr' and write 'next'. After workers finish, the main thread swaps buffers

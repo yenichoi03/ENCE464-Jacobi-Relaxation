@@ -95,14 +95,14 @@ int main (int argc, char **argv)
         printf ("\n");
     }
 
-    if ( debug ) {
-        for ( int y = 0; y < n; ++y ) {
-            for ( int x = 0; x < n; ++x ) {
-                printf("%0.5f ", result[((n / 2) * n + y) * n + x]);
-            }
-            printf("\n");
-        }
-    }
+    // if ( debug ) {
+    //     for ( int y = 0; y < n; ++y ) {
+    //         for ( int x = 0; x < n; ++x ) {
+    //             printf("%0.5f ", result[((n / 2) * n + y) * n + x]);
+    //         }
+    //         printf("\n");
+    //     }
+    // }
 
     free (source);
     free (result);
