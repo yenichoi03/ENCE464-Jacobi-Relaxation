@@ -45,13 +45,13 @@
  */
 
  typedef struct {
+    int threads;
     int id;
     int start;
     int end;
     int n;
     int iterations;
     double delta;
-    int threads;
     double *source;
     double *curr;
     double *next;
@@ -59,11 +59,7 @@
 
 pthread_barrier_t barrier;
 
-#define idx(i, j, k, n) (((k) * (n) + (j)) * (n) + (i)) // Make a look up table 
-
-// static inline int idx(int i, int j, int k, int n) {
-//     return ((k * n + j) * n + i);
-// }
+#define IDX(i, j, k, n) (((k) * (n) + (j)) * (n) + (i)) // or would a look-up table be faster? could test this
 
 // This updates part of the cube with the Jacobi relaxation rule with its own thread. 
 // Workers read 'curr' and write 'next'. After workers finish, the main thread swaps buffers
@@ -72,9 +68,9 @@ void* jacobi_worker(void *arg) {
 
     jacobi_worker_t *thread_data = (jacobi_worker_t*) arg;
 
+    int start = thread_data->start;
+    int end = thread_data->end;
     const int n = thread_data->n;
-    const int start = thread_data->start;
-    const int end = thread_data->end;
     const int iterations = thread_data->iterations;
     const double delta = thread_data->delta;
     const double delta2 = delta * delta;
@@ -83,9 +79,17 @@ void* jacobi_worker(void *arg) {
     double *restrict next   = thread_data->next;
     double *restrict source = thread_data->source;
 
-    __m256d vec_six = _mm256_set1_pd(6.0);
+    __m256d vec_six_div = _mm256_set1_pd(0.166666667);
     __m256d vec_delta2 = _mm256_set1_pd(delta2);
-  
+
+    if (start == 0) {
+        start = 1;
+    } 
+
+    if (end == n-1) {
+        end = n-2;
+    }
+    
     for (int iter = 0; iter < iterations; iter++) {
         for (int k = 0; k < n; k++) {
             for (int j = 0; j < n; j++) {
@@ -94,21 +98,16 @@ void* jacobi_worker(void *arg) {
                 const int k_front  = (k == 0)     ? 1     : k - 1;
                 const int k_back   = (k == n - 1) ? n - 2 : k + 1;
 
-                int i = start;
-
                 // Vectorise in chunks of 4
-                for (; i + 3 < end; i += 4) {
-                    if (i == 0 || i + 3 >= n - 1) {
-                        break; 
-                    }
+                for (int i = start; i + 3 <= end; i += 4) {
                     // Load the vectors
-                    __m256d vec_curr1 = _mm256_loadu_pd(&curr[idx(i + 1, j, k, n)]);
-                    __m256d vec_curr2 = _mm256_loadu_pd(&curr[idx(i - 1, j, k, n)]);
-                    __m256d vec_curr3 = _mm256_set1_pd(curr[idx(i, j_bottom, k, n)]);
-                    __m256d vec_curr4 = _mm256_set1_pd(curr[idx(i, j_top, k, n)]);
-                    __m256d vec_curr5 = _mm256_set1_pd(curr[idx(i, j, k_back, n)]);
-                    __m256d vec_curr6 = _mm256_set1_pd(curr[idx(i, j, k_front, n)]);
-                    __m256d src      = _mm256_loadu_pd(&source[idx(i, j, k, n)]);
+                    __m256d vec_curr1 = _mm256_loadu_pd(&curr[IDX(i + 1, j, k, n)]);
+                    __m256d vec_curr2 = _mm256_loadu_pd(&curr[IDX(i - 1, j, k, n)]);
+                    __m256d vec_curr3 = _mm256_set1_pd(curr[IDX(i, j_bottom, k, n)]);
+                    __m256d vec_curr4 = _mm256_set1_pd(curr[IDX(i, j_top, k, n)]);
+                    __m256d vec_curr5 = _mm256_set1_pd(curr[IDX(i, j, k_back, n)]);
+                    __m256d vec_curr6 = _mm256_set1_pd(curr[IDX(i, j, k_front, n)]);
+                    __m256d src       = _mm256_loadu_pd(&source[IDX(i, j, k, n)]);
 
                     // Sum the terms in the Poisson equation
                     __m256d sum = _mm256_add_pd(vec_curr1, vec_curr2);
@@ -117,25 +116,23 @@ void* jacobi_worker(void *arg) {
                     sum = _mm256_add_pd(sum, vec_curr5);
                     sum = _mm256_add_pd(sum, vec_curr6);
 
-                    // Compute result
                     __m256d tmp = _mm256_fnmadd_pd(vec_delta2, src, sum); // sum - delta²*src
-                    __m256d result = _mm256_div_pd(tmp, vec_six);
+                    __m256d result = _mm256_mul_pd(tmp, vec_six_div);
 
-                    _mm256_storeu_pd(&next[idx(i, j, k, n)], result);   // Store result in the 'next' buffer
+                    _mm256_storeu_pd(&next[IDX(i, j, k, n)], result);   // Store result in the 'next' buffer
                 }
 
                 // Remainder loop for leftover i elements
-                for (; i < end; i++) {
-                    if (i == 0 || i == n - 1) continue;
+                for (int i = start; i <= end; i++) {
 
-                    next[idx(i, j, k, n)] =
-                        ( curr[idx(i+1, j, k, n)]
-                        + curr[idx(i-1, j, k, n)]
-                        + curr[idx(i, j_bottom, k, n)]
-                        + curr[idx(i, j_top, k, n)]
-                        + curr[idx(i, j, k_back, n)]
-                        + curr[idx(i, j, k_front, n)]
-                        - delta2 * source[idx(i, j, k, n)] ) / 6.0;
+                    next[IDX(i, j, k, n)] =
+                        ( curr[IDX(i+1, j, k, n)]
+                        + curr[IDX(i-1, j, k, n)]
+                        + curr[IDX(i, j_bottom, k, n)]
+                        + curr[IDX(i, j_top, k, n)]
+                        + curr[IDX(i, j, k_back, n)]
+                        + curr[IDX(i, j, k_front, n)]
+                        - delta2 * source[IDX(i, j, k, n)] ) * 0.166666667;
                 }
             }
         }
@@ -188,10 +185,10 @@ void* jacobi_worker(void *arg) {
     // Handle the Dirichlet BCs on left and right sides
     for (int j = 0; j < n; j++) {
         for (int k = 0; k < n; k++) {
-            curr[idx(0, j, k, n)]   = -2.0;
-            curr[idx(n-1, j, k, n)] =  1.0;
-            next[idx(0, j, k, n)]   = -2.0;
-            next[idx(n-1, j, k, n)] =  1.0;
+            curr[IDX(0, j, k, n)]   = -2.0;
+            curr[IDX(n-1, j, k, n)] =  1.0;
+            next[IDX(0, j, k, n)]   = -2.0;
+            next[IDX(n-1, j, k, n)] =  1.0;
         }
     }
 
