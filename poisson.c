@@ -59,10 +59,7 @@
 
 pthread_barrier_t barrier;
 
-
-int idx(int i, int j, int k, int n) {
-    return ((k * n + j) * n + i);
-}
+#define IDX(i, j, k, n) (((k) * (n) + (j)) * (n) + (i)) 
 
 // This updates part of the cube with the Jacobi relaxation rule with its own thread. 
 // Workers read 'curr' and write 'next'. After workers finish, the main thread swaps buffers
@@ -79,10 +76,18 @@ void* jacobi_worker(void *arg) {
     double *curr = thread_data->curr;
     double *next = thread_data->next;
   
+    if (start == 0) {
+        start = 1;
+    } 
+
+    if (end == n-1) {
+        end = n-2;
+    }
+
     // Each worker handles its range of i values in the x direction
     for (int iter = 0; iter < thread_data->iterations; iter++) {
-        for (int i = start; i < end; i++) {
-            if (i == 0 || i == n-1) continue;
+        for (int i = start; i <= end; i++) {
+            // if (i == 0 || i == n-1) continue; //This is bad as it is unnecessary calls 
             // Handle the Neumann and Dirichlet BCs
             for (int j = 0; j < n; j++) {
                 int j_top = (j == 0)       ? 1     : j - 1;
@@ -92,14 +97,14 @@ void* jacobi_worker(void *arg) {
                     int k_front = (k == 0)   ? 1     : k - 1;
                     int k_back = (k == n-1)  ? n - 2 : k + 1;
 
-                    next[idx(i,j,k,n)] =
-                        ( curr[idx(i+1,j,k,n)]
-                        + curr[idx(i-1,j,k,n)]
-                        + curr[idx(i,j_bottom,k,n)]
-                        + curr[idx(i,j_top,k,n)]
-                        + curr[idx(i,j,k_back,n)]
-                        + curr[idx(i,j,k_front,n)]
-                        - (delta * delta) * source[idx(i,j,k,n)] ) / 6.0;
+                    next[IDX(i,j,k,n)] =
+                        ( curr[IDX(i+1,j,k,n)]
+                        + curr[IDX(i-1,j,k,n)]
+                        + curr[IDX(i,j_bottom,k,n)]
+                        + curr[IDX(i,j_top,k,n)]
+                        + curr[IDX(i,j,k_back,n)]
+                        + curr[IDX(i,j,k_front,n)]
+                        - (delta * delta) * source[IDX(i,j,k,n)] ) * 0.166666666666666667; // Don't do divisions as this will make the program slower
                 }
             }
         }
@@ -151,10 +156,10 @@ void* jacobi_worker(void *arg) {
     // Handle the Dirichlet BCs on left and right sides
     for (int j = 0; j < n; j++) {
         for (int k = 0; k < n; k++) {
-            curr[idx(0, j, k, n)]   = -2.0;
-            curr[idx(n-1, j, k, n)] =  1.0;
-            next[idx(0, j, k, n)]   = -2.0;
-            next[idx(n-1, j, k, n)] =  1.0;
+            curr[IDX(0, j, k, n)]   = -2.0;
+            curr[IDX(n-1, j, k, n)] =  1.0;
+            next[IDX(0, j, k, n)]   = -2.0;
+            next[IDX(n-1, j, k, n)] =  1.0;
         }
     }
 
