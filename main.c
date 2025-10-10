@@ -22,12 +22,12 @@ static void populate_source_cube(double* source, FILE* file, int n);
 int main (int argc, char **argv)
 {
     // Default settings for solver
-    int iterations = 10;
-    int n = 5;
+    int iterations = 300;
+    int n = 401;
     int threads = 1;
     float delta = 1;
     FILE* source_coordinates_file = NULL;
-    bool debug = true;
+    bool debug = false;
 
     int opt;
 

@@ -50,8 +50,8 @@
     int end;
     int n;
     int iterations;
-    float delta;
     int threads;
+    double delta;
     double *source;
     double *curr;
     double *next;
@@ -67,11 +67,13 @@ void* jacobi_worker(void *arg) {
 
     jacobi_worker_t *thread_data = (jacobi_worker_t*) arg;
 
-    int n = thread_data->n;
     int start = thread_data->start;     
     int end = thread_data->end;
-    
-    float delta = thread_data->delta;
+    const int n = thread_data->n;    
+    const int iterations = thread_data->iterations;
+    const double delta = thread_data->delta;
+    const double delta2 = delta * delta;
+
     double *source = thread_data->source;
     double *curr = thread_data->curr;
     double *next = thread_data->next;
@@ -85,7 +87,7 @@ void* jacobi_worker(void *arg) {
     }
 
     // Each worker handles its range of i values in the x direction
-    for (int iter = 0; iter < thread_data->iterations; iter++) {
+    for (int iter = 0; iter < iterations; iter++) {
         for (int i = start; i <= end; i++) {
             // if (i == 0 || i == n-1) continue; //This is bad as it is unnecessary calls 
             // Handle the Neumann and Dirichlet BCs
@@ -104,7 +106,7 @@ void* jacobi_worker(void *arg) {
                         + curr[IDX(i,j_top,k,n)]
                         + curr[IDX(i,j,k_back,n)]
                         + curr[IDX(i,j,k_front,n)]
-                        - (delta * delta) * source[IDX(i,j,k,n)] ) * 0.166666666666666667; // Don't do divisions as this will make the program slower
+                        - delta2 * source[IDX(i,j,k,n)] ) * 0.166666666666666667; // Don't do divisions as this will make the program slower
                 }
             }
         }
