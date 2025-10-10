@@ -132,7 +132,7 @@ void* jacobi_worker(void *arg) {
                         + curr[IDX(i, j_top, k, n)]
                         + curr[IDX(i, j, k_back, n)]
                         + curr[IDX(i, j, k_front, n)]
-                        - delta2 * source[IDX(i, j, k, n)] ) * 0.166666667;
+                        - delta2 * source[IDX(i, j, k, n)] ) * 0.166666666666666667;
                 }
             }
         }
