@@ -15,5 +15,5 @@ test-job1:
   dependencies:
     - build-job
   script:
-    - ./poisson -n 7 -i 300 -d | cmp reference/7.txt
-    - ./poisson -n 15 -i 300 -d | cmp reference/15.txt
+    - ./poisson -n 7 -i 300 | cmp reference/7.txt
+    - ./poisson -n 15 -i 300 | cmp reference/15.txt
