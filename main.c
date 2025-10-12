@@ -22,9 +22,9 @@ static void populate_source_cube(double* source, FILE* file, int n);
 int main (int argc, char **argv)
 {
     // Default settings for solver
-    int iterations = 10;
-    int n = 5;
-    int threads = 12;
+    int iterations = 50;
+    int n = 401;
+    int threads = 1;
     float delta = 1;
     FILE* source_coordinates_file = NULL;
     bool debug = false;
@@ -64,7 +64,14 @@ int main (int argc, char **argv)
                 "[-t threads] [-d] (for debug mode)\n");
             exit (EXIT_FAILURE);
         }
-    }
+    } // for (int y = 0; y < n; ++y)
+    // {
+    //     for (int x = 0; x < n; ++x)
+    //     {
+    //         printf ("%0.5f ", result[((n / 2) * n + y) * n + x]);
+    //     }
+    //     printf ("\n");
+    // }
 
     // Ensure we have an odd sized cube
     if (n % 2 == 0)
@@ -86,23 +93,23 @@ int main (int argc, char **argv)
     double *result = run_poisson (n, source, iterations, threads, delta, debug);
 
     // Print out the middle slice of the cube for validation
-    for (int y = 0; y < n; ++y)
-    {
-        for (int x = 0; x < n; ++x)
-        {
-            printf ("%0.5f ", result[((n / 2) * n + y) * n + x]);
-        }
-        printf ("\n");
-    }
-
-    // if ( debug ) {
-    //     for ( int y = 0; y < n; ++y ) {
-    //         for ( int x = 0; x < n; ++x ) {
-    //             printf("%0.5f ", result[((n / 2) * n + y) * n + x]);
-    //         }
-    //         printf("\n");
+    // for (int y = 0; y < n; ++y)
+    // {
+    //     for (int x = 0; x < n; ++x)
+    //     {
+    //         printf ("%0.5f ", result[((n / 2) * n + y) * n + x]);
     //     }
+    //     printf ("\n");
     // }
+
+    if ( debug ) {
+        for ( int y = 0; y < n; ++y ) {
+            for ( int x = 0; x < n; ++x ) {
+                printf("%0.5f ", result[((n / 2) * n + y) * n + x]);
+            }
+            printf("\n");
+        }
+    }
 
     free (source);
     free (result);
