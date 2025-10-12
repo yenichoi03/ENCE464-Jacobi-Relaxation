@@ -2,28 +2,28 @@
 
 status=0
 
-if ./poisson -n 7 -i 300 -t8 -d| cmp reference/7.txt; then
+if ./poisson -n 7 -i 300 -t8| cmp reference/7.txt; then
     echo "n= 7 i=300 correct"
 else
     echo "n= 7 i=300 failed!"
     status=1
 fi
 
-if ./poisson -n 15 -i 300 -d | cmp reference/15.txt; then
+if ./poisson -n 15 -i 300 | cmp reference/15.txt; then
     echo "n=15 i=300 correct"
 else
     echo "n=15 i=300 failed!"
     status=1
 fi
 
-if ./poisson -n 51 -i 300 -d | cmp reference/51.txt; then
+if ./poisson -n 51 -i 300 | cmp reference/51.txt; then
     echo "n=51 i=300 correct"
 else
     echo "n=51 i=300 failed!"
     status=1
 fi
 
-if ./poisson -n 7 -i 300 -d \
+if ./poisson -n 7 -i 300 \
     -s reference/asymmetrical-source-coordinates.txt \
     | cmp reference/7-asym.txt; then
     echo "n=7 i=300 (asymmetrical source) correct"
