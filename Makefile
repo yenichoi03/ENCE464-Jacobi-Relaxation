@@ -3,7 +3,7 @@ all: poisson
 # -g outputs debugging information
 # -Wall enables all warnings
 # -pthread configures threading
-CFLAGS = -g -Wall -pthread -O2
+CFLAGS = -g -Wall -pthread -O3
 LDFLAGS = -pthread
 
 poisson: main.o poisson.o
