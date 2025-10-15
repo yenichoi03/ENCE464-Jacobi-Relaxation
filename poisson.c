@@ -1,12 +1,14 @@
-#include <stdbool.h>
-#include <stdlib.h>
-#include <stdio.h>
+#include <immintrin.h>
 #include <pthread.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
 /**
-* @brief a nicer indexing function helper 
-*/
+ * @brief a nicer indexing function helper
+ */
+#define IDX(i, j, k, n) (((k) * (n) + (j)) * (n) + (i))  // or would a look-up table be faster? could test this
 
 
 /**
@@ -44,13 +46,13 @@
  * @return double*      Solution to Poissons equation.  Caller must free.
  */
 
- typedef struct {
+typedef struct {
+    int threads;
     int id;
     int start;
     int end;
     int n;
     int iterations;
-    int threads;
     double delta;
     double *source;
     double *curr;
@@ -59,60 +61,84 @@
 
 pthread_barrier_t barrier;
 
-#define IDX(i, j, k, n) (((k) * (n) + (j)) * (n) + (i)) 
 
-// This updates part of the cube with the Jacobi relaxation rule with its own thread. 
+// This updates part of the cube with the Jacobi relaxation rule with its own thread.
 // Workers read 'curr' and write 'next'. After workers finish, the main thread swaps buffers
-void* jacobi_worker(void *arg) {
 
-    jacobi_worker_t *thread_data = (jacobi_worker_t*) arg;
+void *jacobi_worker(void *arg)
+{
 
-    int start = thread_data->start;     
+    jacobi_worker_t *thread_data = (jacobi_worker_t *)arg;
+
+    int start = thread_data->start;
     int end = thread_data->end;
-    const int n = thread_data->n;    
+    const int n = thread_data->n;
     const int iterations = thread_data->iterations;
     const double delta = thread_data->delta;
     const double delta2 = delta * delta;
 
-    double *source = thread_data->source;
-    double *curr = thread_data->curr;
-    double *next = thread_data->next;
-  
-    if (start == 0) {
-        start = 1;
-    } 
+    double *restrict curr = thread_data->curr;
+    double *restrict next = thread_data->next;
+    double *restrict source = thread_data->source;
 
-    if (end == n-1) {
-        end = n-2;
+    __m256d vec_six_div = _mm256_set1_pd(0.166666667);
+    __m256d vec_delta2 = _mm256_set1_pd(delta2);
+
+    if ( start == 0 ) {
+        start = 1;
     }
 
-    // Each worker handles its range of i values in the x direction
-    for (int iter = 0; iter < iterations; iter++) {
-        for (int i = start; i <= end; i++) {
-            // if (i == 0 || i == n-1) continue; //This is bad as it is unnecessary calls 
-            // Handle the Neumann and Dirichlet BCs
-            for (int j = 0; j < n; j++) {
-                int j_top = (j == 0)       ? 1     : j - 1;
-                int j_bottom = (j == n-1)  ? n - 2 : j + 1;
+    if ( end == n - 1 ) {
+        end = n - 2;
+    }
 
-                for (int k = 0; k < n; k++) {
-                    int k_front = (k == 0)   ? 1     : k - 1;
-                    int k_back = (k == n-1)  ? n - 2 : k + 1;
+#pragma GCC unroll 4
+    for ( int iter = 0; iter < iterations; iter++ ) {
+        for ( int k = 0; k < n; k++ ) {
+            for ( int j = 0; j < n; j++ ) {
+                const int j_top = (j == 0) ? 1 : j - 1;
+                const int j_bottom = (j == n - 1) ? n - 2 : j + 1;
+                const int k_front = (k == 0) ? 1 : k - 1;
+                const int k_back = (k == n - 1) ? n - 2 : k + 1;
 
-                    next[IDX(i,j,k,n)] =
-                        ( curr[IDX(i+1,j,k,n)]
-                        + curr[IDX(i-1,j,k,n)]
-                        + curr[IDX(i,j_bottom,k,n)]
-                        + curr[IDX(i,j_top,k,n)]
-                        + curr[IDX(i,j,k_back,n)]
-                        + curr[IDX(i,j,k_front,n)]
-                        - delta2 * source[IDX(i,j,k,n)] ) * 0.166666666666666667; // Don't do divisions as this will make the program slower
+                // Vectorise in chunks of 4
+                for ( int i = start; i + 3 <= end; i += 4 ) {
+                    // Load the vectors
+                    __m256d vec_curr1 = _mm256_loadu_pd(&curr[IDX(i + 1, j, k, n)]);
+                    __m256d vec_curr2 = _mm256_loadu_pd(&curr[IDX(i - 1, j, k, n)]);
+                    __m256d vec_curr3 = _mm256_set1_pd(curr[IDX(i, j_bottom, k, n)]);
+                    __m256d vec_curr4 = _mm256_set1_pd(curr[IDX(i, j_top, k, n)]);
+                    __m256d vec_curr5 = _mm256_set1_pd(curr[IDX(i, j, k_back, n)]);
+                    __m256d vec_curr6 = _mm256_set1_pd(curr[IDX(i, j, k_front, n)]);
+                    __m256d src = _mm256_loadu_pd(&source[IDX(i, j, k, n)]);
+
+                    // Sum the terms in the Poisson equation
+                    __m256d sum = _mm256_add_pd(vec_curr1, vec_curr2);
+                    sum = _mm256_add_pd(sum, vec_curr3);
+                    sum = _mm256_add_pd(sum, vec_curr4);
+                    sum = _mm256_add_pd(sum, vec_curr5);
+                    sum = _mm256_add_pd(sum, vec_curr6);
+
+                    __m256d tmp = _mm256_fnmadd_pd(vec_delta2, src, sum);  // sum - delta²*src
+                    __m256d result = _mm256_mul_pd(tmp, vec_six_div);
+
+                    _mm256_storeu_pd(&next[IDX(i, j, k, n)], result);  // Store result in the 'next' buffer
+                }
+
+                // Remainder loop for leftover i elements
+                for ( int i = start; i <= end; i++ ) {
+
+                    next[IDX(i, j, k, n)] =
+                        (curr[IDX(i + 1, j, k, n)] + curr[IDX(i - 1, j, k, n)] + curr[IDX(i, j_bottom, k, n)] + curr[IDX(i, j_top, k, n)] + curr[IDX(i, j, k_back, n)] + curr[IDX(i, j, k_front, n)] - delta2 * source[IDX(i, j, k, n)]) * 0.166666666666666667;
                 }
             }
         }
-        double *temp = curr;
+
+        // Swap buffers
+        double *tmp = curr;
         curr = next;
-        next = temp;
+        next = tmp;
+
         pthread_barrier_wait(&barrier);
     }
 
@@ -120,11 +146,9 @@ void* jacobi_worker(void *arg) {
 }
 
 // Main thread creates 1 jacobi_worker_t struct per worker.
-// run_poisson
-
- double* run_poisson (int n, double *source, int iterations, int threads, float delta, bool debug)
+double *run_poisson(int n, double *source, int iterations, int threads, float delta, bool debug)
 {
-    
+
     struct timespec overall_start, overall_end;
     double overall_elapsed;
 
@@ -145,39 +169,38 @@ void* jacobi_worker(void *arg) {
     }
 
     // Allocate some buffers to calculate the solution in
-    double *curr = (double*)calloc (n * n * n, sizeof (double));
-    double *next = (double*)calloc (n * n * n, sizeof (double));
+    double *curr = (double *)calloc(n * n * n, sizeof(double));
+    double *next = (double *)calloc(n * n * n, sizeof(double));
 
     // Ensure we haven't run out of memory
-    if (curr == NULL || next == NULL)
-    {
-        fprintf (stderr, "Error: ran out of memory when trying to allocate %i sized cube\n", n);
-        exit (EXIT_FAILURE);
+    if ( curr == NULL || next == NULL ) {
+        fprintf(stderr, "Error: ran out of memory when trying to allocate %i sized cube\n", n);
+        exit(EXIT_FAILURE);
     }
 
     // Handle the Dirichlet BCs on left and right sides
-    for (int j = 0; j < n; j++) {
-        for (int k = 0; k < n; k++) {
-            curr[IDX(0, j, k, n)]   = -2.0;
-            curr[IDX(n-1, j, k, n)] =  1.0;
-            next[IDX(0, j, k, n)]   = -2.0;
-            next[IDX(n-1, j, k, n)] =  1.0;
+    for ( int j = 0; j < n; j++ ) {
+        for ( int k = 0; k < n; k++ ) {
+            curr[IDX(0, j, k, n)] = -2.0;
+            curr[IDX(n - 1, j, k, n)] = 1.0;
+            next[IDX(0, j, k, n)] = -2.0;
+            next[IDX(n - 1, j, k, n)] = 1.0;
         }
     }
 
-    pthread_t *thread_id = malloc(sizeof(pthread_t) * threads);                 // This is to identify the specific running thread
-    jacobi_worker_t *thread_data = malloc(sizeof(jacobi_worker_t) * threads);   // This allocates data per thread 
+    pthread_t *thread_id = malloc(sizeof(pthread_t) * threads);                // This is to identify the specific running thread
+    jacobi_worker_t *thread_data = malloc(sizeof(jacobi_worker_t) * threads);  // This allocates data per thread
 
     // interior range (1 to n-2)
     int work_start = 1;
-    int work_end   = n - 1;
+    int work_end = n - 1;
     int work_count = work_end - work_start;
 
 
     // This is the main thread. it creates worker threads and assigns data to each worker.
-    for (int t = 0; t < threads; t++) {
+    for ( int t = 0; t < threads; t++ ) {
         int start_idx = work_start + (work_count * t) / threads;
-        int end_idx   = work_start + (work_count * (t + 1)) / threads;
+        int end_idx = work_start + (work_count * (t + 1)) / threads;
 
         thread_data[t].id = t;
         thread_data[t].start = start_idx;
@@ -192,21 +215,21 @@ void* jacobi_worker(void *arg) {
         // This creates a new worker thread with the new data
         pthread_create(&thread_id[t], NULL, jacobi_worker, &thread_data[t]);
     }
-    for (int t = 0; t < threads; t++) {
+    for ( int t = 0; t < threads; t++ ) {
         pthread_join(thread_id[t], NULL);
     }
 
 
     // Free one of the buffers and return the correct answer in the other.
     // The caller is now responsible for free'ing the returned pointer.
-    free (next);
+    free(next);
     free(thread_id);
     free(thread_data);
 
     // Get end time
     clock_gettime(CLOCK_MONOTONIC, &overall_end);
 
-    overall_elapsed = (overall_end.tv_sec - overall_start.tv_sec) + 
+    overall_elapsed = (overall_end.tv_sec - overall_start.tv_sec) +
                       (double)(overall_end.tv_nsec - overall_start.tv_nsec) / 1e9;
 
     if ( debug ) {
@@ -216,4 +239,3 @@ void* jacobi_worker(void *arg) {
 
     return curr;
 }
-

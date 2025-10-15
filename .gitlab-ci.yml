@@ -4,7 +4,7 @@ build-job:
   stage: build
   script:
     - gcc --version
-    - gcc -O3 -o poisson main.c poisson.c -pthread
+    - gcc -O3 -o poisson main.c poisson.c -pthread -std=gnu99 -mavx2 -mfma
   artifacts:
     paths:
     - poisson

@@ -1,0 +1,134 @@
+
+Running with -n 101
+Starting solver with:
+n = 101
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.080998 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.057893 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------
+Running with -n 201
+Starting solver with:
+n = 201
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.662887 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 0.428864 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------
+Running with -n 301
+Starting solver with:
+n = 301
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 2.522702 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 1.285849 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------
+Running with -n 401
+Starting solver with:
+n = 401
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 6.254852 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 2.732321 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------
+Running with -n 501
+Starting solver with:
+n = 501
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 13.476954 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 4.983782 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------
+Running with -n 601
+Starting solver with:
+n = 601
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 22.088279 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 7.983871 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------
+Running with -n 701
+Starting solver with:
+n = 701
+iterations = 50
+<<<<<<< HEAD
+threads = 1
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 36.654847 seconds
+=======
+threads = 28
+delta = 1.000000
+
+Finished solving.
+Time taken by program is : 12.002967 seconds
+>>>>>>> 4081343062a6d7e31bec9a4db2202307fdca22fd
+ 
+----------------------------------------

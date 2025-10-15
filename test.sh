@@ -2,7 +2,7 @@
 
 status=0
 
-if ./poisson -n 7 -i 300 -t8| cmp reference/7.txt; then
+if ./poisson -n 7 -i 300 -t8 | cmp reference/7.txt; then
     echo "n= 7 i=300 correct"
 else
     echo "n= 7 i=300 failed!"
