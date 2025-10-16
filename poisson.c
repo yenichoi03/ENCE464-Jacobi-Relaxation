@@ -70,31 +70,34 @@ void *jacobi_worker(void *arg)
 
     jacobi_worker_t *thread_data = (jacobi_worker_t *)arg;
 
-    int start = thread_data->start;
-    int end = thread_data->end;
     const int n = thread_data->n;
+    const int start = thread_data->start == 0 ? 1 : thread_data->start;
+    const int end = thread_data->end == (n - 1) ? (n - 2) : thread_data->end;
     const int iterations = thread_data->iterations;
     const double delta = thread_data->delta;
-    const double delta2 = delta * delta;
+    // const double delta2 = delta * delta;
 
     double *restrict curr = thread_data->curr;
     double *restrict next = thread_data->next;
     double *restrict source = thread_data->source;
 
     __m256d vec_six_div = _mm256_set1_pd(0.166666667);
-    __m256d vec_delta2 = _mm256_set1_pd(delta2);
+    // __m256d vec_delta2 = _mm256_set1_pd(delta2);
+    __m256d vec_delta2 = _mm256_set1_pd(delta * delta);
 
-    if ( start == 0 ) {
-        start = 1;
-    }
+    // if ( start == 0 ) {
+    //     start = 1;
+    // }
 
-    if ( end == n - 1 ) {
-        end = n - 2;
-    }
+    // if ( end == n - 1 ) {
+    //     end = n - 2;
+    // }
 
 #pragma GCC unroll 4
     for ( int iter = 0; iter < iterations; iter++ ) {
+#pragma GCC unroll 4
         for ( int k = 0; k < n; k++ ) {
+#pragma GCC unroll 2
             for ( int j = 0; j < n; j++ ) {
                 const int j_top = (j == 0) ? 1 : j - 1;
                 const int j_bottom = (j == n - 1) ? n - 2 : j + 1;
@@ -129,7 +132,7 @@ void *jacobi_worker(void *arg)
                 for ( int i = start; i <= end; i++ ) {
 
                     next[IDX(i, j, k, n)] =
-                        (curr[IDX(i + 1, j, k, n)] + curr[IDX(i - 1, j, k, n)] + curr[IDX(i, j_bottom, k, n)] + curr[IDX(i, j_top, k, n)] + curr[IDX(i, j, k_back, n)] + curr[IDX(i, j, k_front, n)] - delta2 * source[IDX(i, j, k, n)]) * 0.166666666666666667;
+                        (curr[IDX(i + 1, j, k, n)] + curr[IDX(i - 1, j, k, n)] + curr[IDX(i, j_bottom, k, n)] + curr[IDX(i, j_top, k, n)] + curr[IDX(i, j, k_back, n)] + curr[IDX(i, j, k_front, n)] - delta * delta * source[IDX(i, j, k, n)]) * 0.166666666666666667;
                 }
             }
         }
@@ -202,13 +205,13 @@ double *run_poisson(int n, double *source, int iterations, int threads, float de
         int start_idx = work_start + (work_count * t) / threads;
         int end_idx = work_start + (work_count * (t + 1)) / threads;
 
-        thread_data[t].id = t;
+        // thread_data[t].id = t;
         thread_data[t].start = start_idx;
         thread_data[t].end = end_idx;
         thread_data[t].n = n;
         thread_data[t].iterations = iterations;
         thread_data[t].delta = delta;
-        thread_data[t].threads = threads;
+        // thread_data[t].threads = threads;
         thread_data[t].source = source;
         thread_data[t].curr = curr;
         thread_data[t].next = next;
